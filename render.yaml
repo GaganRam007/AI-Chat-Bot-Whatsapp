@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: whatsapp-ai-support
+    env: docker
+    plan: starter
+    autoDeploy: true
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      # Add your real values in the Render dashboard (do not commit .env)
+      # - key: SHOP_NAME
+      #   value: "Style Threads Clothing"
+      # - key: UPI_ID
+      #   value: "stylethreads@upi"
+      # - key: TWILIO_AUTH_TOKEN
+      #   sync: false
+      # - key: TWILIO_VALIDATE_SIGNATURE
+      #   value: "true"

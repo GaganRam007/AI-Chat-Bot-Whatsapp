@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Style Threads Clothing - Admin Dashboard</title>
+    <meta name="description" content="Admin dashboard for Style Threads Clothing to manage orders and products.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-animation"></div>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <nav class="sidebar glass-panel">
+            <div class="brand">
+                <div class="logo-box">ST</div>
+                <h2>Style Threads</h2>
+            </div>
+            <ul class="nav-links">
+                <li class="active" data-tab="orders-view">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    Orders
+                </li>
+                <li data-tab="products-view">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                    Products
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-nav glass-panel">
+                <h1 id="page-title">Recent Orders</h1>
+                <div class="user-profile">
+                    <div class="avatar">A</div>
+                    <span>Admin</span>
+                </div>
+            </header>
+
+            <div class="content-area">
+                <!-- Orders View -->
+                <div id="orders-view" class="view active-view">
+                    <div class="stats-grid">
+                        <div class="stat-card glass-panel">
+                            <h3>Total Orders</h3>
+                            <p id="total-orders" class="highlight-text">0</p>
+                        </div>
+                        <div class="stat-card glass-panel">
+                            <h3>Pending</h3>
+                            <p id="pending-orders" class="highlight-text warning">0</p>
+                        </div>
+                        <div class="stat-card glass-panel">
+                            <h3>Revenue</h3>
+                            <p id="total-revenue" class="highlight-text success">₹0</p>
+                        </div>
+                    </div>
+                    
+                    <div class="table-container glass-panel mt">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Order ID</th>
+                                    <th>Product</th>
+                                    <th>Quantity</th>
+                                    <th>Amount</th>
+                                    <th>Customer</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orders-table-body">
+                                <tr><td colspan="6" class="loading-state">Loading orders...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Products View -->
+                <div id="products-view" class="view hidden-view">
+                    <div class="table-container glass-panel">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Product Name</th>
+                                    <th>Price</th>
+                                </tr>
+                            </thead>
+                            <tbody id="products-table-body">
+                                <tr><td colspan="3" class="loading-state">Loading products...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>

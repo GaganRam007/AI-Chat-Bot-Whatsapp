@@ -1,0 +1,36 @@
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs
+*.log
+*.out.log
+*.err.log
+
+# Local databases / artifacts
+*.db
+backend/invoices/*.pdf
+
+# OS / editor
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Binaries
+ngrok.exe
