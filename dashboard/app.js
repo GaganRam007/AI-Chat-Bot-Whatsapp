@@ -1,159 +1,273 @@
-fetchDashboardData();
-setupNavigation();
-setInterval(fetchDashboardData, 5000);
+const TOKEN_KEY = "dashboard_auth_token";
+const REFRESH_INTERVAL_MS = 5000;
+let authToken = localStorage.getItem(TOKEN_KEY);
+let refreshTimerId = null;
 
-/**
- * Fetch both orders and products in parallel and update the UI.
- */
-async function fetchDashboardData() {
-    await Promise.all([loadOrders(), loadProducts()]);
+function authHeaders() {
+    const headers = { "Content-Type": "application/json" };
+    if (authToken) {
+        headers["Authorization"] = `Bearer ${authToken}`;
+    }
+    return headers;
 }
 
-/**
- * Wire up sidebar navigation between Orders and Products views.
- */
+async function apiFetch(url, options = {}) {
+    const res = await fetch(url, {
+        ...options,
+        headers: { ...authHeaders(), ...options.headers },
+    });
+    if (res.status === 401) {
+        authToken = null;
+        localStorage.removeItem(TOKEN_KEY);
+        if (refreshTimerId) { clearInterval(refreshTimerId); refreshTimerId = null; }
+        showLogin();
+        throw new Error("Unauthorized");
+    }
+    return res;
+}
+
+// --- Login ---
+function showLogin() {
+    document.getElementById("login-overlay").classList.add("visible");
+}
+
+function hideLogin() {
+    document.getElementById("login-overlay").classList.remove("visible");
+}
+
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = document.getElementById("login-email").value;
+    const password = document.getElementById("login-password").value;
+    const btn = document.getElementById("login-button");
+    const errorEl = document.getElementById("login-error");
+
+    btn.disabled = true;
+    btn.textContent = "Signing in...";
+    errorEl.textContent = "";
+
+    try {
+        const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+        });
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || "Login failed");
+        }
+        const data = await res.json();
+        authToken = data.access_token;
+        localStorage.setItem(TOKEN_KEY, authToken);
+        hideLogin();
+        if (refreshTimerId) { clearInterval(refreshTimerId); }
+        refreshTimerId = setInterval(fetchDashboardData, REFRESH_INTERVAL_MS);
+        fetchDashboardData();
+    } catch (err) {
+        errorEl.textContent = err.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In";
+    }
+});
+
+// Auto-show login if no token
+if (!authToken) {
+    showLogin();
+} else {
+    fetchDashboardData();
+}
+
+setupNavigation();
+setupDashboardControls();
+refreshTimerId = setInterval(fetchDashboardData, REFRESH_INTERVAL_MS);
+
+async function fetchDashboardData() {
+    if (!authToken) return;
+    setSyncStatus("Refreshing data...", "loading");
+    const [ordersOk, productsOk] = await Promise.all([loadOrders(), loadProducts()]);
+    setSyncStatus(
+        ordersOk && productsOk
+            ? `Last updated ${new Date().toLocaleTimeString()}`
+            : "Partial sync failure, retrying automatically",
+        ordersOk && productsOk ? "ready" : "error"
+    );
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const prodForm = document.getElementById("add-product-form");
+    if (prodForm) {
+        prodForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const name = document.getElementById("new-product-name").value.trim();
+            const price = parseFloat(document.getElementById("new-product-price").value);
+            const stock = parseInt(document.getElementById("new-product-stock").value, 10) || 0;
+            const errEl = document.getElementById("add-product-error");
+            if (!name || isNaN(price)) { errEl.textContent = "Name and price required."; errEl.style.display = "block"; return; }
+            errEl.style.display = "none";
+            try {
+                const res = await apiFetch("/api/products", {
+                    method: "POST",
+                    body: JSON.stringify({ name, price, stock }),
+                });
+                if (!res.ok) throw new Error((await res.json()).detail || "Failed to create product");
+                prodForm.reset();
+                loadProducts();
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = "block";
+            }
+        });
+    }
+    const orderForm = document.getElementById("add-order-form");
+    if (orderForm) {
+        orderForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const productName = document.getElementById("new-order-product").value.trim();
+            const qty = parseInt(document.getElementById("new-order-qty").value, 10);
+            const amount = parseFloat(document.getElementById("new-order-amount").value);
+            const customer = document.getElementById("new-order-customer").value.trim();
+            const errEl = document.getElementById("add-order-error");
+            if (!productName || !qty || isNaN(amount) || !customer) {
+                errEl.textContent = "All fields required."; errEl.style.display = "block"; return;
+            }
+            errEl.style.display = "none";
+            try {
+                const res = await apiFetch("/api/orders", {
+                    method: "POST",
+                    body: JSON.stringify({ product_name: productName, quantity: qty, amount, customer_phone: customer }),
+                });
+                if (!res.ok) throw new Error((await res.json()).detail || "Failed to create order");
+                orderForm.reset();
+                loadOrders();
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = "block";
+            }
+        });
+    }
+});
+
 function setupNavigation() {
-    const navItems = document.querySelectorAll('.nav-links li');
-    const views = document.querySelectorAll('.view');
-    const pageTitle = document.getElementById('page-title');
-
-    navItems.forEach((item) => {
-        item.addEventListener('click', () => {
-            navItems.forEach((nav) => nav.classList.remove('active'));
-            item.classList.add('active');
-
+    document.querySelectorAll(".nav-links li").forEach((item) => {
+        item.addEventListener("click", () => {
+            document.querySelectorAll(".nav-links li").forEach((n) => n.classList.remove("active"));
+            item.classList.add("active");
             const tabId = item.dataset.tab;
-            views.forEach((view) => {
-                const isActive = view.id === tabId;
-                view.classList.toggle('active-view', isActive);
-                view.classList.toggle('hidden-view', !isActive);
+            document.querySelectorAll(".view").forEach((v) => {
+                v.classList.toggle("active-view", v.id === tabId);
+                v.classList.toggle("hidden-view", v.id !== tabId);
             });
-
-            pageTitle.textContent = tabId === 'products-view' ? 'Product Catalog' : 'Recent Orders';
+            document.getElementById("page-title").textContent =
+                tabId === "products-view" ? "Product Catalog" : "Recent Orders";
         });
     });
 }
 
-/**
- * Load orders from the backend and render the orders table + stats.
- */
+function setupDashboardControls() {
+    const btn = document.getElementById("refresh-dashboard");
+    if (btn) {
+        btn.addEventListener("click", () => {
+            btn.disabled = true;
+            fetchDashboardData().finally(() => (btn.disabled = false));
+        });
+    }
+}
+
 async function loadOrders() {
-    const table = document.getElementById('orders-table-body');
-
+    const table = document.getElementById("orders-table-body");
     try {
-        const response = await fetch('/api/orders');
-        if (!response.ok) {
-            throw new Error(`Orders request failed: ${response.status}`);
-        }
-
-        const orders = await response.json();
+        const response = await apiFetch("/api/orders");
+        const data = await response.json();
+        const orders = data.orders || data;
         renderOrders(table, orders);
         updateOrderStats(orders);
-    } catch (error) {
+        return true;
+    } catch (err) {
         table.innerHTML = '<tr><td colspan="6" class="loading-state">Unable to load orders.</td></tr>';
-        document.getElementById('total-orders').textContent = '0';
-        document.getElementById('pending-orders').textContent = '0';
-        document.getElementById('total-revenue').textContent = '₹0';
-        console.error(error);
+        document.getElementById("total-orders").textContent = "0";
+        document.getElementById("pending-orders").textContent = "0";
+        document.getElementById("total-revenue").textContent = "₹0";
+        return false;
     }
 }
 
-/**
- * Load products from the backend and render the products table.
- */
 async function loadProducts() {
-    const table = document.getElementById('products-table-body');
-
+    const table = document.getElementById("products-table-body");
     try {
-        const response = await fetch('/api/products');
-        if (!response.ok) {
-            throw new Error(`Products request failed: ${response.status}`);
-        }
-
-        const products = await response.json();
+        const response = await apiFetch("/api/products");
+        const data = await response.json();
+        const products = data.products || data;
         renderProducts(table, products);
-    } catch (error) {
+        return true;
+    } catch (err) {
         table.innerHTML = '<tr><td colspan="3" class="loading-state">Unable to load products.</td></tr>';
-        console.error(error);
+        return false;
     }
 }
 
-/**
- * Render the orders table body.
- * @param {HTMLElement} table
- * @param {Array} orders
- */
 function renderOrders(table, orders) {
-    if (!orders.length) {
+    if (!orders || !orders.length) {
         table.innerHTML = '<tr><td colspan="6" class="loading-state">No orders yet.</td></tr>';
         return;
     }
-
-    table.innerHTML = orders.map((order) => `
+    table.innerHTML = orders.map((o) => `
         <tr>
-            <td>${order.order_id}</td>
-            <td>${order.product}</td>
-            <td>${order.qty}</td>
-            <td>₹${formatCurrency(order.amount)}</td>
-            <td>${order.customer}</td>
-            <td>${renderStatusBadge(order.status)}</td>
+            <td>${esc(o.order_id)}</td>
+            <td>${esc(o.product)}</td>
+            <td>${esc(o.qty)}</td>
+            <td>₹${fmt(o.amount)}</td>
+            <td>${esc(o.customer)}</td>
+            <td>${statusBadge(o.status)}</td>
         </tr>
-    `).join('');
+    `).join("");
 }
 
-/**
- * Render the products table body.
- * @param {HTMLElement} table
- * @param {Array} products
- */
 function renderProducts(table, products) {
-    if (!products.length) {
+    if (!products || !products.length) {
         table.innerHTML = '<tr><td colspan="3" class="loading-state">No products found.</td></tr>';
         return;
     }
-
-    table.innerHTML = products.map((product) => `
+    table.innerHTML = products.map((p) => `
         <tr>
-            <td>${product.id}</td>
-            <td>${product.name}</td>
-            <td>₹${formatCurrency(product.price)}</td>
+            <td>${esc(p.id)}</td>
+            <td>${esc(p.name)}</td>
+            <td>₹${fmt(p.price)}</td>
+            <td>${esc(p.stock != null ? p.stock : "-")}</td>
         </tr>
-    `).join('');
+    `).join("");
 }
 
-/**
- * Update the KPI cards based on the loaded orders.
- * @param {Array} orders
- */
 function updateOrderStats(orders) {
-    const pendingOrders = orders.filter((order) => order.status === 'Pending').length;
-    const revenue = orders.reduce((sum, order) => sum + Number(order.amount || 0), 0);
-
-    document.getElementById('total-orders').textContent = String(orders.length);
-    document.getElementById('pending-orders').textContent = String(pendingOrders);
-    document.getElementById('total-revenue').textContent = `₹${formatCurrency(revenue)}`;
+    const pending = orders.filter((o) => o.status === "Pending").length;
+    const revenue = orders.reduce((s, o) => s + Number(o.amount || 0), 0);
+    document.getElementById("total-orders").textContent = String(orders.length);
+    document.getElementById("pending-orders").textContent = String(pending);
+    document.getElementById("total-revenue").textContent = `₹${fmt(revenue)}`;
 }
 
-/**
- * Format a number for INR display (no decimals).
- * @param {number|string} value
- * @returns {string}
- */
-function formatCurrency(value) {
-    return Number(value || 0).toLocaleString('en-IN', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    });
+function fmt(v) {
+    return Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 
-/**
- * Render an order status badge matching the dashboard CSS.
- * @param {string} status
- * @returns {string}
- */
-function renderStatusBadge(status) {
-    const normalized = String(status || '').trim().toLowerCase();
-    const klass = normalized === 'paid' ? 'paid' : 'pending';
-    const label = status || 'Pending';
-    return `<span class="status-badge ${klass}">${label}</span>`;
+function statusBadge(s) {
+    const cls = String(s || "").toLowerCase() === "paid" ? "paid" : "pending";
+    return `<span class="status-badge ${cls}">${esc(s || "Pending")}</span>`;
+}
+
+function setSyncStatus(msg, state) {
+    const el = document.getElementById("sync-status");
+    if (el) {
+        el.textContent = msg;
+        el.dataset.state = state;
+    }
+}
+
+function esc(v) {
+    return String(v ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
 }

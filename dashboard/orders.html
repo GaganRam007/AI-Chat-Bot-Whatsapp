@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders | Style Threads</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-animation"></div>
+    <div class="dashboard-container">
+        <main class="main-content" style="margin-left:0;max-width:1200px;margin-inline:auto;">
+            <header class="top-nav glass-panel">
+                <h1>Recent Orders</h1>
+                <div class="top-nav-actions">
+                    <a href="/dashboard" class="refresh-button" style="text-decoration:none;">Back to Dashboard</a>
+                </div>
+            </header>
+            <div class="content-area">
+                <div class="stats-grid" id="orders-stats">
+                    <div class="stat-card glass-panel"><h3>Total Orders</h3><p id="total-orders" class="highlight-text">0</p></div>
+                    <div class="stat-card glass-panel"><h3>Pending</h3><p id="pending-orders" class="highlight-text warning">0</p></div>
+                    <div class="stat-card glass-panel"><h3>Revenue</h3><p id="total-revenue" class="highlight-text success">₹0</p></div>
+                </div>
+                <div class="table-container glass-panel mt">
+                    <table class="data-table">
+                        <thead><tr><th>Order ID</th><th>Product</th><th>Qty</th><th>Amount</th><th>Customer</th><th>Status</th></tr></thead>
+                        <tbody id="orders-table-body"><tr><td colspan="6" class="loading-state">Loading orders...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script>
+        const TOKEN_KEY = "dashboard_auth_token";
+        const token = localStorage.getItem(TOKEN_KEY);
+        if (!token) { window.location.href = "/dashboard"; }
+        function esc(v) { return String(v ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;"); }
+        async function load() {
+            try {
+                const res = await fetch("/api/orders", { headers: { Authorization: "Bearer " + token } });
+                if (res.status === 401) { localStorage.removeItem(TOKEN_KEY); window.location.href = "/dashboard"; return; }
+                const data = await res.json();
+                const orders = data.orders || data;
+                const tbody = document.getElementById("orders-table-body");
+                if (!orders.length) { tbody.innerHTML = '<tr><td colspan="6">No orders yet.</td></tr>'; return; }
+                tbody.innerHTML = orders.map(o => `<tr><td>${esc(o.order_id)}</td><td>${esc(o.product)}</td><td>${esc(o.qty)}</td><td>₹${Number(o.amount||0).toLocaleString("en-IN")}</td><td>${esc(o.customer)}</td><td><span class="status-badge ${(o.status||"").toLowerCase()==="paid"?"paid":"pending"}">${esc(o.status)}</span></td></tr>`).join("");
+                const pending = orders.filter(o => (o.status||"").toLowerCase() === "pending").length;
+                document.getElementById("total-orders").textContent = orders.length;
+                document.getElementById("pending-orders").textContent = pending;
+                document.getElementById("total-revenue").textContent = "₹" + orders.reduce((s,o) => s+Number(o.amount||0),0).toLocaleString("en-IN");
+            } catch(e) { document.getElementById("orders-table-body").innerHTML = '<tr><td colspan="6">Error loading orders.</td></tr>'; }
+        }
+        load();
+    </script>
+</body>
+</html>

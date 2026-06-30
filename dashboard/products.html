@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products | Style Threads</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-animation"></div>
+    <div class="dashboard-container">
+        <main class="main-content" style="margin-left:0;max-width:1200px;margin-inline:auto;">
+            <header class="top-nav glass-panel">
+                <h1>Product Catalog</h1>
+                <div class="top-nav-actions">
+                    <a href="/dashboard" class="refresh-button" style="text-decoration:none;">Back to Dashboard</a>
+                </div>
+            </header>
+            <div class="content-area">
+                <div class="table-container glass-panel">
+                    <table class="data-table">
+                        <thead><tr><th>ID</th><th>Name</th><th>Price</th><th>Stock</th></tr></thead>
+                        <tbody id="products-table-body"><tr><td colspan="4" class="loading-state">Loading products...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script>
+        const TOKEN_KEY = "dashboard_auth_token";
+        const token = localStorage.getItem(TOKEN_KEY);
+        if (!token) { window.location.href = "/dashboard"; }
+        function esc(v) { return String(v ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;"); }
+        async function load() {
+            try {
+                const res = await fetch("/api/products", { headers: { Authorization: "Bearer " + token } });
+                if (res.status === 401) { localStorage.removeItem(TOKEN_KEY); window.location.href = "/dashboard"; return; }
+                const data = await res.json();
+                const products = data.products || data;
+                const tbody = document.getElementById("products-table-body");
+                if (!products.length) { tbody.innerHTML = '<tr><td colspan="4">No products found.</td></tr>'; return; }
+                tbody.innerHTML = products.map(p => `<tr><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>₹${Number(p.price||0).toLocaleString("en-IN")}</td><td>${esc(p.stock ?? "-")}</td></tr>`).join("");
+            } catch(e) { document.getElementById("products-table-body").innerHTML = '<tr><td colspan="4">Error loading products.</td></tr>'; }
+        }
+        load();
+    </script>
+</body>
+</html>

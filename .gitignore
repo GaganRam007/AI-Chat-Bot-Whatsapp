@@ -1,36 +1,59 @@
-.env
-.env.*
-!.env.example
-
-# Python
+# Python cache and build files
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*$py.class
+*.so
 .Python
-*.egg-info/
-dist/
 build/
-.venv/
-venv/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
-# Logs
-*.log
-*.out.log
-*.err.log
-
-# Local databases / artifacts
-*.db
-backend/invoices/*.pdf
-
-# OS / editor
+# IDE
 .vscode/
 .idea/
-Thumbs.db
-Desktop.ini
+*.swp
+*.swo
+*~
 
-# Binaries
-ngrok.exe
+# Environment
+.env
+# Don't ignore .env.example — it's the template everyone needs
+!.env.example
+
+# Database
+shop.db
+test_shop.db
+*.sqlite
+
+# Uploads
+uploads/
+media/
+
+# Temp files
+/tmp/
+*.log
+
+# Agent workspace
+.cora/
+
+# OS
+coverage
+htmlcov/
+.pytest_cache/
+.pytest/
+.coverage
+.coverage.*

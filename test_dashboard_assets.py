@@ -15,8 +15,8 @@ class DashboardAssetTests(unittest.TestCase):
     def test_dashboard_uses_existing_api_routes(self):
         content = read_dashboard_js()
 
-        self.assertIn("fetch('/api/orders')", content)
-        self.assertIn("fetch('/api/products')", content)
+        self.assertIn("/api/orders", content)
+        self.assertIn("/api/products", content)
         self.assertNotIn('localhost:8000/orders', content)
 
     def test_dashboard_targets_current_table_ids(self):

@@ -9,6 +9,28 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <!-- Login Overlay -->
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-modal glass-panel">
+            <div class="login-brand">
+                <div class="logo-box">ST</div>
+                <h2>Style Threads</h2>
+            </div>
+            <p class="login-subtitle">Admin Dashboard</p>
+            <form id="login-form" class="login-form">
+                <div class="form-group">
+                    <label for="login-email">Email</label>
+                    <input type="email" id="login-email" placeholder="admin@example.com" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" placeholder="Enter your password" required autocomplete="current-password">
+                </div>
+                <div class="login-error" id="login-error"></div>
+                <button type="submit" class="login-button" id="login-button">Sign In</button>
+            </form>
+        </div>
+    </div>
     <div class="background-animation"></div>
     <div class="dashboard-container">
         <!-- Sidebar -->
@@ -32,10 +54,17 @@
         <!-- Main Content -->
         <main class="main-content">
             <header class="top-nav glass-panel">
-                <h1 id="page-title">Recent Orders</h1>
-                <div class="user-profile">
-                    <div class="avatar">A</div>
-                    <span>Admin</span>
+                <div>
+                    <h1 id="page-title">Recent Orders</h1>
+                    <p class="dashboard-subtitle">Live inventory and orders from the WhatsApp storefront.</p>
+                </div>
+                <div class="top-nav-actions">
+                    <div class="sync-status" id="sync-status">Auto-refreshing every 5 seconds</div>
+                    <button class="refresh-button" id="refresh-dashboard" type="button">Refresh now</button>
+                    <div class="user-profile">
+                        <div class="avatar">A</div>
+                        <span>Admin</span>
+                    </div>
                 </div>
             </header>
 
@@ -57,7 +86,18 @@
                         </div>
                     </div>
                     
-                    <div class="table-container glass-panel mt">
+                    <div class="glass-panel mt" style="margin-bottom:16px;padding:16px;">
+                        <h3 style="margin:0 0 8px;">Place Order</h3>
+                        <form id="add-order-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <input type="text" id="new-order-product" placeholder="Product name" required style="flex:2;min-width:150px;">
+                            <input type="number" id="new-order-qty" placeholder="Qty" required min="1" style="flex:1;min-width:60px;">
+                            <input type="number" id="new-order-amount" placeholder="Amount" required min="0" step="0.01" style="flex:1;min-width:100px;">
+                            <input type="text" id="new-order-customer" placeholder="Customer phone" required style="flex:2;min-width:130px;">
+                            <button type="submit" class="refresh-button">Place Order</button>
+                        </form>
+                        <div id="add-order-error" style="color:#ff6b6b;margin-top:4px;display:none;"></div>
+                    </div>
+                    <div class="table-container glass-panel">
                         <table class="data-table">
                             <thead>
                                 <tr>
@@ -78,6 +118,16 @@
 
                 <!-- Products View -->
                 <div id="products-view" class="view hidden-view">
+                    <div class="glass-panel" style="margin-bottom:16px;padding:16px;">
+                        <h3 style="margin:0 0 8px;">Add Product</h3>
+                        <form id="add-product-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <input type="text" id="new-product-name" placeholder="Product name" required style="flex:2;min-width:150px;">
+                            <input type="number" id="new-product-price" placeholder="Price" required min="0" step="0.01" style="flex:1;min-width:100px;">
+                            <input type="number" id="new-product-stock" placeholder="Stock" value="0" min="0" style="flex:1;min-width:80px;">
+                            <button type="submit" class="refresh-button">Add Product</button>
+                        </form>
+                        <div id="add-product-error" style="color:#ff6b6b;margin-top:4px;display:none;"></div>
+                    </div>
                     <div class="table-container glass-panel">
                         <table class="data-table">
                             <thead>
@@ -85,10 +135,11 @@
                                     <th>ID</th>
                                     <th>Product Name</th>
                                     <th>Price</th>
+                                    <th>Stock</th>
                                 </tr>
                             </thead>
                             <tbody id="products-table-body">
-                                <tr><td colspan="3" class="loading-state">Loading products...</td></tr>
+                                <tr><td colspan="4" class="loading-state">Loading products...</td></tr>
                             </tbody>
                         </table>
                     </div>

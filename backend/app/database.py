@@ -16,7 +16,8 @@ from typing import Generator
 
 # Define database URL (using SQLite for local deployment readiness)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATABASE_URL = f"sqlite:///{os.path.join(BASE_DIR, 'shop.db')}"
+APP_ENV = os.getenv("APP_ENV", "development")
+DATABASE_URL = f"sqlite:///{os.path.join(BASE_DIR, 'test_shop.db')}" if APP_ENV == "test" else f"sqlite:///{os.path.join(BASE_DIR, 'shop.db')}"
 
 # Create SQLAlchemy engine
 engine = create_engine(

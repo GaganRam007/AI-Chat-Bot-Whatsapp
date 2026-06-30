@@ -2,6 +2,7 @@
 Order Service
 
 Handles order creation, retrieval, and status updates.
+Now supports business-scoped queries for multi-tenancy.
 """
 from __future__ import annotations
 
@@ -12,7 +13,14 @@ import hashlib
 import secrets
 from typing import Optional
 
-def create_order(product_name: str, quantity: int, amount: float, customer_phone: str) -> str:
+
+def create_order(
+    product_name: str,
+    quantity: int,
+    amount: float,
+    customer_phone: str,
+    business_id: int = None,
+) -> str:
     """
     Create a new order in the database.
 
@@ -21,19 +29,19 @@ def create_order(product_name: str, quantity: int, amount: float, customer_phone
     """
     db = SessionLocal()
     try:
-        # Generate a unique order ID
         phone_hash = hashlib.md5(customer_phone.encode()).hexdigest()[:4].upper()
         timestamp = str(int(time.time()))[-5:]
         nonce = secrets.token_hex(2).upper()
         order_id = f"ORD-{phone_hash}-{timestamp}{nonce}"
-        
+
         new_order = Order(
+            business_id=business_id,
             order_id=order_id,
             product_name=product_name,
             quantity=quantity,
             amount=amount,
             customer_phone=customer_phone,
-            status="Pending"
+            status="Pending",
         )
         db.add(new_order)
         db.commit()
@@ -42,16 +50,31 @@ def create_order(product_name: str, quantity: int, amount: float, customer_phone
         db.close()
 
 
-def get_orders():
+def get_orders(business_id: int = None):
     """
-    Fetch all orders.
+    Fetch all orders, optionally scoped to a business.
     """
     db = SessionLocal()
     try:
-        orders = db.query(Order).all()
-        return [{"order_id": o.order_id, "status": o.status} for o in orders]
+        query = db.query(Order)
+        if business_id is not None:
+            query = query.filter(Order.business_id == business_id)
+        orders = query.all()
+        return [
+            {
+                "order_id": o.order_id,
+                "product": o.product_name,
+                "qty": o.quantity,
+                "amount": o.amount,
+                "customer": o.customer_phone,
+                "status": o.status,
+                "payment_reference": o.payment_reference,
+            }
+            for o in orders
+        ]
     finally:
         db.close()
+
 
 def get_order_by_order_id(order_id: str) -> Optional[Order]:
     """
@@ -62,6 +85,7 @@ def get_order_by_order_id(order_id: str) -> Optional[Order]:
         return db.query(Order).filter(Order.order_id == order_id).first()
     finally:
         db.close()
+
 
 def update_order_status(order_id: str, status: str) -> bool:
     """

@@ -1,45 +1,63 @@
-"""
-FastAPI application entrypoint.
-
-Exposes:
-- `/webhook`: Twilio WhatsApp webhook (TwiML XML)
-- `/api/products`: Products list for the dashboard
-- `/api/orders`: Orders list for the dashboard
-- `/dashboard/*`: Static SPA assets
-"""
-
-from __future__ import annotations
-
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from slowapi.middleware import SlowAPIMiddleware
 import os
+import sys
 
-app = FastAPI(title="Style Threads API")
+from .utils.limiter import limiter
+from .routes.webhook import router as webhook_router
+from .routes.auth import router as auth_router
+from .routes.orders import router as orders_router
+from .routes.products import router as products_router
+from .routes.payment_webhook import router as payment_webhook_router
 
-# Import webhook router and services
-from .routes import webhook
-from .services.sheets_service import get_products, get_orders
+REQUIRED_PRODUCTION_SECRETS = {
+    "JWT_SECRET_KEY": "JWT_SECRET_KEY",
+    "TWILIO_AUTH_TOKEN": "TWILIO_AUTH_TOKEN",
+}
 
-# Include routes
-app.include_router(webhook.router)
+if os.getenv("APP_ENV", "development") == "production":
+    missing = [name for name, env_key in REQUIRED_PRODUCTION_SECRETS.items()
+               if not os.getenv(env_key)]
+    if missing:
+        print(f"FATAL: Missing required secrets in production: {', '.join(missing)}", file=sys.stderr)
+        sys.exit(1)
 
-# Provide API endpoints for the dashboard
-@app.get("/api/products")
-def api_get_products():
-    """Return the product catalog for the admin dashboard."""
-    return get_products()
+# CORS middleware
+app = FastAPI(title="Multi-Tenant API")
+app.state.limiter = limiter
 
-@app.get("/api/orders")
-def api_get_orders():
-    """Return recent orders for the admin dashboard."""
-    return get_orders()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Trusted host middleware for production
+if os.getenv("APP_ENV", "development") == "production":
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=[".yourdomain.com"]
+    )
+
+app.add_middleware(SlowAPIMiddleware)
+
+# Include routers
+app.include_router(webhook_router)
+app.include_router(auth_router)
+app.include_router(orders_router)
+app.include_router(products_router)
+app.include_router(payment_webhook_router)
 
 # Health check endpoint
 @app.get("/health")
 def health():
     """Lightweight health check endpoint."""
-    return {"status": "Shop automation running"}
+    return {"status": "API running"}
 
 # Serve the frontend dashboard
 project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -52,14 +70,3 @@ if os.path.exists(frontend_dir):
 def home():
     """Redirect root traffic to the dashboard."""
     return RedirectResponse(url="/dashboard/index.html")
-
-# Initialize database on startup
-@app.on_event("startup")
-async def startup_event():
-    """Initialize database on app startup"""
-    try:
-        from .database import engine
-        from .models import Base
-        Base.metadata.create_all(bind=engine)
-    except Exception as e:
-        print(f"Database initialization error: {e}")
